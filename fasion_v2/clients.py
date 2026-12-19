@@ -5,7 +5,7 @@ Singleton clients for the Shopping Guide AI (Fashion v2).
 Initializes (once at import time):
   - MongoDB Atlas client + database handle
   - Voyage AI client (embeddings + reranker)
-  - Azure OpenAI chat model (LangChain wrapper)
+  - Chat model (LangChain wrapper): Azure OpenAI, DeepSeek or Cloudflare Workers AI
 
 No Mem0: long-term preferences are extracted by the LLM and stored directly in
 the `users.preferences` array (pure MongoDB). This keeps the Atlas Search/Vector
@@ -22,6 +22,7 @@ from config import (
     AZURE_OPENAI_API_KEY, AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_VERSION,
     AZURE_OPENAI_DEPLOYMENT,
     LLM_PROVIDER, DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL, DEEPSEEK_MODEL,
+    CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_MODEL,
 )
 
 print("Initializing clients (v2)...")
@@ -43,6 +44,14 @@ if LLM_PROVIDER == "deepseek":
         api_key=DEEPSEEK_API_KEY,
         base_url=DEEPSEEK_BASE_URL,
         model=DEEPSEEK_MODEL,
+        temperature=0.7,
+        max_tokens=2000,
+    )
+elif LLM_PROVIDER == "cloudflare":
+    llm = ChatOpenAI(
+        api_key=CLOUDFLARE_API_TOKEN,
+        base_url=f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1",
+        model=CLOUDFLARE_MODEL,
         temperature=0.7,
         max_tokens=2000,
     )

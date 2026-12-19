@@ -3,7 +3,8 @@
 Configuration for Shopping Guide AI (Fashion v2).
 
 Reads from environment variables (.env file or the host environment):
-  - Azure OpenAI (GPT-4o chat — search query understanding + preference extraction)
+  - Chat LLM (search query understanding + preference extraction):
+    Azure OpenAI, DeepSeek or Cloudflare Workers AI — see LLM_PROVIDER
   - MongoDB Atlas (fashion_db)
   - Voyage AI (text embeddings + reranker)
 
@@ -22,13 +23,20 @@ AZURE_OPENAI_ENDPOINT = os.environ.get("AZURE_OPENAI_ENDPOINT", "")
 AZURE_OPENAI_DEPLOYMENT = os.environ.get("AZURE_OPENAI_DEPLOYMENT", "gpt-4o")
 AZURE_OPENAI_API_VERSION = os.environ.get("AZURE_OPENAI_API_VERSION", "2023-05-15")
 
-# --- LLM provider switch: "azure" (default) or "deepseek" ---
+# --- LLM provider switch: "azure" (default), "deepseek" or "cloudflare" ---
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "azure").lower()
 
 # --- DeepSeek (OpenAI-compatible API) ---
 DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
 DEEPSEEK_BASE_URL = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
 DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-chat")
+
+# --- Cloudflare Workers AI (OpenAI-compatible API, free daily allowance) ---
+# Avoid reasoning models (e.g. DeepSeek-R1 distills): their <think> output
+# breaks the JSON parsing in search.py / memory.py.
+CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+CLOUDFLARE_MODEL = os.environ.get("CLOUDFLARE_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast")
 
 # --- MongoDB Atlas ---
 MONGODB_URI = os.environ.get("MONGODB_URI", "")

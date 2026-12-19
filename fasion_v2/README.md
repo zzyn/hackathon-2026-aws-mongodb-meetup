@@ -43,6 +43,7 @@ Pick the provider with `LLM_PROVIDER` in `.env`:
 | `LLM_PROVIDER` | Model | Settings |
 |----------------|-------|----------|
 | `deepseek` | `deepseek-chat` via DeepSeek's OpenAI-compatible API | `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL` |
+| `cloudflare` | Workers AI, default `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (free daily allowance) | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_MODEL` |
 | `azure` (default) | Azure OpenAI GPT-4o | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT` |
 
 ## Architecture (modular)
@@ -126,9 +127,10 @@ Set these as Space **Secrets** (Settings → Variables and secrets):
 | `MONGODB_URI` | Atlas connection string (`mongodb+srv://...`) |
 | `DB_NAME` | `fashion_db` |
 | `VOYAGE_API_KEY` | Voyage AI key |
-| `LLM_PROVIDER` | `deepseek` (or `azure` + the `AZURE_OPENAI_*` secrets) |
+| `LLM_PROVIDER` | `deepseek`, `cloudflare` or `azure` |
 | `DEEPSEEK_API_KEY` | DeepSeek key |
 | `DEEPSEEK_MODEL` | `deepseek-chat` |
+| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | only for `cloudflare` (token needs the Workers AI permission) |
 
 On Spaces (`SPACE_ID` is set) `app.py` calls `demo.launch()` on port 7860
 instead of starting uvicorn. On ZeroGPU hardware it also registers a no-op
