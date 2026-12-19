@@ -44,8 +44,10 @@ Voyage rerank-2 ──► results ──► pick items ──► checkout (order
 | [`workshop/verify_setup.py`](workshop/verify_setup.py) | Pre-flight health check |
 | [`WORKSHOP_SETUP.md`](WORKSHOP_SETUP.md) | Step-by-step participant guide |
 
-The demo data (`fashion_demo_data.tar.gz`, ~400 MB: 30,028 products with
-embeddings, plus users and orders) is distributed separately and is not in git.
+The demo data (`fashion_demo_data.tar.gz`, ~160 MB download, ~400 MB restored:
+30,028 products with embeddings, plus users and orders) is not in git. Download it
+from the [`data-v1` release](https://github.com/zzyn/hackathon-2026-mongodb-meetup/releases/tag/data-v1)
+or the [Hugging Face dataset](https://huggingface.co/datasets/zongyinzou/hackathon-2026-mongodb-meetup-data).
 It fits the free Atlas **M0** tier.
 
 ## Quick start
@@ -59,6 +61,7 @@ venv/bin/pip install -r requirements.txt
 cp .env.example .env     # MONGODB_URI, VOYAGE_API_KEY, LLM_PROVIDER + its keys
 
 # load the demo data and build the indexes (once)
+curl -L https://github.com/zzyn/hackathon-2026-mongodb-meetup/releases/download/data-v1/fashion_demo_data.tar.gz | tar -xz -C ..
 mongorestore --uri="$MONGODB_URI" --gzip --nsInclude="fashion_db.*" ../demo_dump
 venv/bin/python ../workshop/create_indexes.py
 

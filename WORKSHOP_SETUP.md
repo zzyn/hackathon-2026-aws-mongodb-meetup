@@ -17,7 +17,7 @@ You will:
 5. Create the search indexes
 6. Configure `.env` and run the app
 
-> ⏱️ Budget ~20–30 minutes. The data download (~400 MB) and the index build
+> ⏱️ Budget ~20–30 minutes. The data download (~160 MB) and the index build
 > (1–3 min) are the slowest parts.
 
 ---
@@ -106,16 +106,27 @@ pip install -r requirements.txt
 
 ## Step 4 — Download the demo data & restore it
 
-1. **Download** the data bundle from Google Drive:
-
-   **Data download:** <link>
-
-   You'll get `fashion_demo_data.tar.gz` (~400 MB).
-
-2. **Unpack** it (from the repo root):
+1. **Download** the data bundle `fashion_demo_data.tar.gz` (~160 MB) into the
+   repo root, from either mirror:
 
    ```bash
    cd ..                          # back to repo root
+
+   # GitHub release
+   curl -L -o fashion_demo_data.tar.gz \
+     https://github.com/zzyn/hackathon-2026-mongodb-meetup/releases/download/data-v1/fashion_demo_data.tar.gz
+
+   # …or Hugging Face
+   curl -L -o fashion_demo_data.tar.gz \
+     https://huggingface.co/datasets/zongyinzou/hackathon-2026-mongodb-meetup-data/resolve/main/fashion_demo_data.tar.gz
+   ```
+
+   Optional integrity check (`shasum -a 256` on macOS, `sha256sum` on Linux):
+   `5ce7a3dff2f75e62d360a535690e7ddd26aa181c4ea22d1df6cb889e223fe855`
+
+2. **Unpack** it:
+
+   ```bash
    tar -xzf fashion_demo_data.tar.gz   # creates ./demo_dump/
    ```
 
@@ -237,8 +248,9 @@ Open **http://localhost:7861/** and try a search like
    ```bash
    tar -czf fashion_demo_data.tar.gz demo_dump/
    ```
-   Upload to Google Drive, set link sharing to **Anyone with the link → Viewer**,
-   and paste the link into the `<link>` placeholder in Step 4.
+   Publish it as a GitHub release asset and/or a Hugging Face dataset file
+   (current: release `data-v1` and `zongyinzou/hackathon-2026-mongodb-meetup-data`),
+   and update the URLs in Step 4.
 
 3. Push code + workshop materials to `zzyn/hackathon-2026-mongodb-meetup`
    (the real `.env` and `demo_dump/` are gitignored — never commit them).
