@@ -1,5 +1,5 @@
 ---
-title: Hackasons
+title: Hackathons
 emoji: 🌍
 colorFrom: indigo
 colorTo: purple
@@ -14,7 +14,7 @@ short_description: Fashion shopping guide — LangGraph + MongoDB Atlas + Voyage
 
 # Shopping Guide AI — v2
 
-A fashion **shopping-guide AI** built on **LangGraph + MongoDB Atlas + Mem0**.
+A fashion **shopping-guide AI** built on **LangGraph + MongoDB Atlas + Voyage AI**.
 You describe what you want, it searches the product catalog, you tick the products
 you like, and you place an order.
 
@@ -22,8 +22,9 @@ you like, and you place an order.
 
 - ✅ Natural-language product search (hybrid `$rankFusion`: vector 0.7 + text 0.3)
 - ✅ Voyage AI embeddings (`voyage-3.5`) + reranking (`rerank-2`)
-- ✅ Long-term memory (Mem0) + learned preferences
-- ✅ Regional trending (`$geoNear` + `$lookup` on orders)
+- ✅ Learned preferences: after each order the LLM distills preference facts into
+  `users.preferences` (plain MongoDB, no Mem0) and uses them to enrich later searches
+- ✅ Regional trending (`$geoNear` on users + `$lookup` on orders)
 - ✅ Select products from the results and check out (orders saved to MongoDB)
 
 ## What it does NOT do (removed)
@@ -31,24 +32,32 @@ you like, and you place an order.
 - ❌ Outfit generation + AI outfit images (no Gemini, no OpenAI image/vision calls)
 - ❌ Virtual try-on
 - ❌ Video upload & video search
+- ❌ Mem0 long-term memory (its extra search indexes don't fit the Atlas M0 tier)
 
-> Because outfit/image generation is gone, this app no longer calls Gemini or
-> Azure Blob Storage. Azure OpenAI (GPT-4o) is still used, but only for light
-> search query understanding (keywords / filters / trending intent) and by Mem0.
+## LLM
+
+The chat LLM is only used for light work: extracting search keywords and
+filters, detecting "trending near me" intent, and distilling preferences.
+Pick the provider with `LLM_PROVIDER` in `.env`:
+
+| `LLM_PROVIDER` | Model | Settings |
+|----------------|-------|----------|
+| `deepseek` | `deepseek-chat` via DeepSeek's OpenAI-compatible API | `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL` |
+| `azure` (default) | Azure OpenAI GPT-4o | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT` |
 
 ## Architecture (modular)
 
 | File            | Responsibility |
 |-----------------|----------------|
-| `config.py`     | Env-var configuration |
-| `clients.py`    | Singleton clients: Mongo, Voyage, Azure LLM, Mem0 |
-| `db.py`         | Profiles, geocoding, orders, sessions |
-| `memory.py`     | Mem0 helpers + preference extraction |
+| `config.py`     | Env-var configuration (incl. `LLM_PROVIDER` switch) |
+| `clients.py`    | Singleton clients: MongoDB, Voyage, chat LLM (DeepSeek or Azure) |
+| `db.py`         | Profiles, geocoding (OpenStreetMap Nominatim), orders, sessions |
+| `memory.py`     | LLM preference extraction → `users.preferences` |
 | `search.py`     | LLM extractors, embeddings, hybrid search, rerank, geo trending |
 | `agents.py`     | LangGraph `discover` node + `checkout_agent` + workflow |
 | `formatters.py` | HTML formatters for the Gradio UI |
 | `ui.py`         | Gradio Blocks UI + streaming handlers |
-| `app.py`        | Entry point (FastAPI + uvicorn) |
+| `app.py`        | Entry point: FastAPI + uvicorn locally, `demo.launch()` on HF Spaces |
 
 ## LangGraph workflow
 
@@ -59,16 +68,41 @@ checkout_agent is invoked directly by the "Place Order" button.
 
 ## Data / MongoDB
 
-v2 **reuses the existing `cluster1` / `fashion_db`**:
-- 44k products (with `embedding` + Atlas `vector_index` / `default` text index)
-- `users`, `orders`, `fashion_memories`
-- LangGraph state uses a separate `checkpoints_v2` collection.
+Database `fashion_db` (demo bundle `fashion_demo_data.tar.gz`, ~400 MB of data,
+fits the Atlas M0 free tier):
+- `products`: 30,028 items, each with a 1024-dim Voyage `embedding`
+- `users` (with `location_geo`), `orders`
+- `checkpoints_v2` (+ writes): LangGraph state, created automatically by the app
+
+Required indexes (`../workshop/create_indexes.py` creates all three):
+- `vector_index`: Atlas Vector Search on `products.embedding`
+- `default`: Atlas Search full-text on `products`
+- `location_geo_2dsphere`: on `users.location_geo`
+
+Either use an **Atlas cluster** (`mongodb+srv://...`) or a **local container**
+with Atlas Search support (no TLS is used for non-`+srv` URIs):
+
+```bash
+docker run -d --name fashion-atlas-local -p 27017:27017 mongodb/mongodb-atlas-local:latest
+# MONGODB_URI=mongodb://localhost:27017/?directConnection=true
+```
+
+Load the data and build the indexes (see `../WORKSHOP_SETUP.md` for details):
+
+```bash
+tar -xzf fashion_demo_data.tar.gz          # → ./demo_dump/
+mongorestore --uri="$MONGODB_URI" --gzip --nsInclude="fashion_db.*" ./demo_dump
+venv/bin/python ../workshop/create_indexes.py  # waits until the search indexes are READY
+```
 
 ## Run
 
 ```bash
-# from the fasion_v2 directory, using the parent project's venv
-../venv/bin/python app.py
+# from the fasion_v2 directory
+python3 -m venv venv
+venv/bin/pip install -r requirements.txt
+cp .env.example .env                       # fill in MONGODB_URI, VOYAGE_API_KEY, LLM settings
+venv/bin/python app.py
 # open http://localhost:7861/
 ```
 
