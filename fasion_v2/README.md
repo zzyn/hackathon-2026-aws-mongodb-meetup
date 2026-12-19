@@ -1,3 +1,17 @@
+---
+title: Hackasons
+emoji: 🌍
+colorFrom: indigo
+colorTo: purple
+sdk: gradio
+sdk_version: 6.22.0
+python_version: '3.12'
+app_file: app.py
+pinned: false
+license: apache-2.0
+short_description: Fashion shopping guide — LangGraph + MongoDB Atlas + Voyage
+---
+
 # Shopping Guide AI — v2
 
 A fashion **shopping-guide AI** built on **LangGraph + MongoDB Atlas + Mem0**.
@@ -64,6 +78,28 @@ Or with Docker:
 docker build -t shopping-guide-v2 .
 docker run -p 8080:8080 --env-file .env shopping-guide-v2
 ```
+
+## Deploy to Hugging Face Spaces
+
+The YAML header at the top of this file is the Space config (Gradio SDK, no
+Docker). Upload the contents of this `fasion_v2/` directory as the Space root —
+never `.env`, `venv/` or `__pycache__/`.
+
+Set these as Space **Secrets** (Settings → Variables and secrets):
+
+| Secret | Value |
+|--------|-------|
+| `MONGODB_URI` | Atlas connection string (`mongodb+srv://...`) |
+| `DB_NAME` | `fashion_db` |
+| `VOYAGE_API_KEY` | Voyage AI key |
+| `LLM_PROVIDER` | `deepseek` (or `azure` + the `AZURE_OPENAI_*` secrets) |
+| `DEEPSEEK_API_KEY` | DeepSeek key |
+| `DEEPSEEK_MODEL` | `deepseek-chat` |
+
+On Spaces (`SPACE_ID` is set) `app.py` calls `demo.launch()` on port 7860
+instead of starting uvicorn. On ZeroGPU hardware it also registers a no-op
+`@spaces.GPU` function, which ZeroGPU requires at startup; the app needs no GPU.
+Atlas Network Access must allow the Space (e.g. `0.0.0.0/0`).
 
 ## Usage
 
