@@ -4,13 +4,14 @@ Run the **Fashion AI shopping-guide agent** on your own machine, backed by your
 own free MongoDB Atlas cluster.
 
 **Stack:** LangGraph · MongoDB Atlas (Vector + full-text search) · Voyage AI
-(embeddings + rerank) · Azure OpenAI (GPT-4o). The app lives in `fasion_v2/`.
+(embeddings + rerank) · a chat LLM — **Cloudflare Workers AI** (free, recommended),
+DeepSeek or Azure OpenAI. The app lives in `fasion_v2/`.
 Preferences are learned by the LLM and stored in `users.preferences` (no Mem0),
 so the app only needs **2 Atlas Search indexes** — fits the M0 free tier.
 
 You will:
 1. Create a free MongoDB Atlas cluster
-2. Get a Voyage AI key (Azure keys are provided by the instructor)
+2. Get API keys: Voyage AI + Cloudflare Workers AI (both have free tiers)
 3. Clone this repo & install dependencies
 4. Download the demo data & restore it into your cluster
 5. Create the search indexes
@@ -25,7 +26,7 @@ You will:
 
 Install these first:
 
-- **Python 3.11**  → https://www.python.org/downloads/
+- **Python 3.11 or 3.12**  → https://www.python.org/downloads/
 - **git**
 - **MongoDB Database Tools** (`mongorestore`):
 
@@ -52,21 +53,48 @@ Install these first:
    ```
    Replace `<user>`/`<password>` with the ones from step 3.
 
+> 💡 **No Atlas account / offline?** Run Atlas locally in Docker instead — it
+> supports Vector Search and Atlas Search too:
+> ```bash
+> docker run -d --name fashion-atlas-local -p 27017:27017 mongodb/mongodb-atlas-local:latest
+> ```
+> Then use `mongodb://localhost:27017/?directConnection=true` wherever this guide
+> says "your Atlas connection string".
+
 ---
 
-## Step 2 — Get a Voyage AI key
+## Step 2 — Get API keys
+
+### Voyage AI (embeddings + rerank)
 
 1. Register: https://www.voyageai.com
 2. Create an API key (free tier is plenty for the workshop).
-3. **Azure OpenAI keys** are handed out by the instructor — you'll paste those in Step 6.
+
+### Cloudflare Workers AI (chat LLM, free daily allowance)
+
+The LLM only does light work (extract search keywords/filters, detect "trending
+near me", learn preferences), so the free tier is enough.
+
+1. Sign up / log in: https://dash.cloudflare.com
+2. Your **Account ID** is the hex string in the dashboard URL:
+   `dash.cloudflare.com/<account-id>/...`
+3. Profile → **API Tokens** → **Create Token** → pick the **Workers AI** template
+   (Workers AI Read + Write).
+   - Expiration: e.g. 90 days.
+   - **Leave "Client IP address filtering" empty.**
+4. **Create Token** and copy it — it's shown only once.
+
+> Prefer another LLM? Set `LLM_PROVIDER=deepseek` with a `DEEPSEEK_API_KEY`
+> (https://platform.deepseek.com, paid but cheap), or `LLM_PROVIDER=azure` with
+> `AZURE_OPENAI_API_KEY` + `AZURE_OPENAI_ENDPOINT`.
 
 ---
 
 ## Step 3 — Clone the repo & install dependencies
 
 ```bash
-git clone https://github.com/renzhencarly-jpg/fashion-ai-workshop.git
-cd fashion-ai-workshop/fasion_v2
+git clone https://github.com/zzyn/hackathon-2026-mongodb-meetup.git
+cd hackathon-2026-mongodb-meetup/fasion_v2
 
 python -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
@@ -140,7 +168,13 @@ cp .env.example .env
 Open `.env` and fill in:
 - `MONGODB_URI` — your Atlas string (Step 1)
 - `VOYAGE_API_KEY` — your Voyage key (Step 2)
-- `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT` — provided by the instructor
+- The LLM (Step 2):
+  ```
+  LLM_PROVIDER=cloudflare
+  CLOUDFLARE_ACCOUNT_ID=<account-id>
+  CLOUDFLARE_API_TOKEN=<token>
+  ```
+  The `AZURE_OPENAI_*` lines can stay as placeholders when you don't use Azure.
 
 ---
 
@@ -151,7 +185,8 @@ Open `.env` and fill in:
 python workshop/verify_setup.py
 ```
 
-It checks connectivity, collections, indexes, and your API keys. When everything
+It checks connectivity, collections, indexes, your Voyage key and a tiny chat
+call to the LLM you picked in `LLM_PROVIDER`. When everything
 is ✅:
 
 ```bash
@@ -171,8 +206,10 @@ Open **http://localhost:7861/** and try a search like
 | `MONGODB_URI not set` | Fill `fasion_v2/.env` (Step 6). |
 | Search returns nothing / `$vectorSearch` error | Indexes not READY. Re-run `create_indexes.py`, wait for READY, or build manually. |
 | `numDimensions` / dimension mismatch | `vector_index` must be **1024** dims. Recreate it. |
-| Auth / connection timeout | Check Atlas **Network Access** allows your IP (`0.0.0.0/0`) and the user/password in the URI. |
-| Azure check fails | Re-paste the instructor's keys; confirm endpoint URL has trailing `/`. |
+| Auth / connection timeout | Check Atlas **Network Access** allows your IP (`0.0.0.0/0`) and the user/password in the URI. Local Docker: `docker start fashion-atlas-local`. |
+| `missing: CLOUDFLARE_...` / `LLM_PROVIDER=...` in check 1 | Set `LLM_PROVIDER` to `cloudflare`, `deepseek` or `azure` and fill that provider's keys. |
+| Check 7 (Chat LLM) fails with 401/403 | Cloudflare: wrong Account ID, or the token lacks the Workers AI permission / has an IP filter. DeepSeek/Azure: re-check the key (Azure: endpoint needs a trailing `/`). |
+| Search works but keywords are empty | Cloudflare free daily allowance used up (resets daily) — the app falls back to vector-only search. |
 | Voyage check fails | Re-check your Voyage key / free-tier quota. |
 | `mongorestore: command not found` | Install MongoDB Database Tools (Step 0). |
 | Over 512 MB on M0 | You imported too much. Use the provided bundle only (don't import the full catalog). |
@@ -203,8 +240,9 @@ Open **http://localhost:7861/** and try a search like
    Upload to Google Drive, set link sharing to **Anyone with the link → Viewer**,
    and paste the link into the `<link>` placeholder in Step 4.
 
-3. Push code + workshop materials to `renzhencarly-jpg/fashion-ai-workshop`
+3. Push code + workshop materials to `zzyn/hackathon-2026-mongodb-meetup`
    (the real `.env` and `demo_dump/` are gitignored — never commit them).
 
-4. Share the 2 Azure OpenAI values (key + endpoint) with participants privately
-   at the workshop.
+4. Participants create their own free Cloudflare Workers AI token (Step 2), so
+   no shared LLM keys are needed. If you do hand out shared DeepSeek/Azure keys,
+   share them privately and rotate them after the workshop.

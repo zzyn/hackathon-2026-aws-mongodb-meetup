@@ -3,13 +3,13 @@
 verify_setup.py — One-shot health check before running the app.
 
 Checks, in order:
-  1. .env is filled (MONGODB_URI, VOYAGE_API_KEY, Azure keys)
-  2. MongoDB Atlas is reachable
+  1. .env is filled (MONGODB_URI, VOYAGE_API_KEY + the keys for LLM_PROVIDER)
+  2. MongoDB is reachable (Atlas, or a local mongodb-atlas-local container)
   3. products / users / orders collections have data
   4. vector_index + default search indexes exist and are READY
   5. users.location_geo 2dsphere index exists
   6. Voyage API key works (tiny embed call)
-  7. Azure OpenAI key works (tiny chat call)
+  7. Chat LLM works (tiny chat call to the LLM_PROVIDER the app uses)
 
 Usage:
     python workshop/verify_setup.py
@@ -18,7 +18,15 @@ import os
 import sys
 
 _here = os.path.dirname(os.path.abspath(__file__))
-_env_path = os.path.join(_here, "..", "fasion_v2", ".env")
+_app_dir = os.path.join(_here, "..", "fasion_v2")
+_env_path = os.path.join(_app_dir, ".env")
+
+# Keys each LLM_PROVIDER needs (mirrors fasion_v2/config.py).
+LLM_REQUIRED = {
+    "cloudflare": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"],
+    "deepseek": ["DEEPSEEK_API_KEY"],
+    "azure": ["AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT"],
+}
 
 OK = "✅"
 BAD = "❌"
@@ -50,8 +58,7 @@ def main():
     uri = os.environ.get("MONGODB_URI", "")
     db_name = os.environ.get("DB_NAME", "fashion_db")
     voyage_key = os.environ.get("VOYAGE_API_KEY", "")
-    azure_key = os.environ.get("AZURE_OPENAI_API_KEY", "")
-    azure_ep = os.environ.get("AZURE_OPENAI_ENDPOINT", "")
+    provider = os.environ.get("LLM_PROVIDER", "azure").lower()
 
     print("=" * 56)
     print("Fashion AI Workshop — setup verification")
@@ -59,11 +66,12 @@ def main():
 
     # 1. env present
     def _env():
-        missing = [k for k, v in {
-            "MONGODB_URI": uri, "VOYAGE_API_KEY": voyage_key,
-            "AZURE_OPENAI_API_KEY": azure_key, "AZURE_OPENAI_ENDPOINT": azure_ep,
-        }.items() if not v]
-        return (not missing), ("all set" if not missing else f"missing: {', '.join(missing)}")
+        if provider not in LLM_REQUIRED:
+            return False, f"LLM_PROVIDER={provider!r} — use one of: {', '.join(LLM_REQUIRED)}"
+        needed = ["MONGODB_URI", "VOYAGE_API_KEY"] + LLM_REQUIRED[provider]
+        missing = [k for k in needed if not os.environ.get(k)]
+        return (not missing), (f"all set (LLM_PROVIDER={provider})" if not missing
+                               else f"missing: {', '.join(missing)}")
     if not check("1. .env variables", _env):
         print("\nFix .env first (copy fasion_v2/.env.example), then re-run.")
         return _summary()
@@ -72,10 +80,13 @@ def main():
     client = None
     def _connect():
         nonlocal client
-        client = MongoClient(uri, tls=True, tlsCAFile=certifi.where(), serverSelectionTimeoutMS=8000)
+        if uri.startswith("mongodb+srv://"):  # Atlas: TLS
+            client = MongoClient(uri, tls=True, tlsCAFile=certifi.where(), serverSelectionTimeoutMS=8000)
+        else:  # local container: no TLS
+            client = MongoClient(uri, serverSelectionTimeoutMS=8000)
         client.admin.command("ping")
         return True, "connected"
-    if not check("2. Atlas connection", _connect):
+    if not check("2. MongoDB connection", _connect):
         return _summary()
 
     db = client[db_name]
@@ -114,18 +125,14 @@ def main():
         return dim == 1024, f"embedding works, dim={dim}"
     check("6. Voyage API key", _voyage)
 
-    # 7. Azure
-    def _azure():
-        from langchain_openai import AzureChatOpenAI
-        llm = AzureChatOpenAI(
-            api_key=azure_key, azure_endpoint=azure_ep,
-            api_version=os.environ.get("AZURE_OPENAI_API_VERSION", "2023-05-15"),
-            azure_deployment=os.environ.get("AZURE_OPENAI_DEPLOYMENT", "gpt-4o"),
-            temperature=0, max_tokens=5,
-        )
-        out = llm.invoke("say ok").content
-        return bool(out), "chat works"
-    check("7. Azure OpenAI key", _azure)
+    # 7. Chat LLM — use the app's own client so this tests exactly what the app runs
+    def _llm():
+        sys.path.insert(0, _app_dir)
+        from clients import llm
+        out = llm.invoke("Reply with the single word: ok").content
+        model = getattr(llm, "model_name", None) or getattr(llm, "deployment_name", "")
+        return bool(out and out.strip()), f"{provider} ({model}) replied: {out.strip()[:30]!r}"
+    check(f"7. Chat LLM ({provider})", _llm)
 
     _summary()
 
