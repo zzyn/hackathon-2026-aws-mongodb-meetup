@@ -46,22 +46,22 @@ Voyage rerank-2 ──► results ──► pick items ──► checkout (order
 
 The demo data (`fashion_demo_data.tar.gz`, ~160 MB download, ~400 MB restored:
 30,028 products with embeddings, plus users and orders) is not in git. Download it
-from the [`data-v1` release](https://github.com/zzyn/hackathon-2026-mongodb-meetup/releases/tag/data-v1)
+from the [`data-v1` release](https://github.com/zzyn/hackathon-2026-aws-mongodb-meetup/releases/tag/data-v1)
 or the [Hugging Face dataset](https://huggingface.co/datasets/zongyinzou/hackathon-2026-mongodb-meetup-data).
 It fits the free Atlas **M0** tier.
 
 ## Quick start
 
 ```bash
-git clone git@github.com:zzyn/hackathon-2026-mongodb-meetup.git
-cd hackathon-2026-mongodb-meetup/fasion_v2
+git clone git@github.com:zzyn/hackathon-2026-aws-mongodb-meetup.git
+cd hackathon-2026-aws-mongodb-meetup/fasion_v2
 
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
 cp .env.example .env     # MONGODB_URI, VOYAGE_API_KEY, LLM_PROVIDER + its keys
 
 # load the demo data and build the indexes (once)
-curl -L https://github.com/zzyn/hackathon-2026-mongodb-meetup/releases/download/data-v1/fashion_demo_data.tar.gz | tar -xz -C ..
+curl -L https://github.com/zzyn/hackathon-2026-aws-mongodb-meetup/releases/download/data-v1/fashion_demo_data.tar.gz | tar -xz -C ..
 mongorestore --uri="$MONGODB_URI" --gzip --nsInclude="fashion_db.*" ../demo_dump
 venv/bin/python ../workshop/create_indexes.py
 

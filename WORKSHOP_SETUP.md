@@ -93,8 +93,8 @@ near me", learn preferences), so the free tier is enough.
 ## Step 3 — Clone the repo & install dependencies
 
 ```bash
-git clone https://github.com/zzyn/hackathon-2026-mongodb-meetup.git
-cd hackathon-2026-mongodb-meetup/fasion_v2
+git clone https://github.com/zzyn/hackathon-2026-aws-mongodb-meetup.git
+cd hackathon-2026-aws-mongodb-meetup/fasion_v2
 
 python -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
@@ -114,7 +114,7 @@ pip install -r requirements.txt
 
    # GitHub release
    curl -L -o fashion_demo_data.tar.gz \
-     https://github.com/zzyn/hackathon-2026-mongodb-meetup/releases/download/data-v1/fashion_demo_data.tar.gz
+     https://github.com/zzyn/hackathon-2026-aws-mongodb-meetup/releases/download/data-v1/fashion_demo_data.tar.gz
 
    # …or Hugging Face
    curl -L -o fashion_demo_data.tar.gz \
@@ -252,7 +252,7 @@ Open **http://localhost:7861/** and try a search like
    (current: release `data-v1` and `zongyinzou/hackathon-2026-mongodb-meetup-data`),
    and update the URLs in Step 4.
 
-3. Push code + workshop materials to `zzyn/hackathon-2026-mongodb-meetup`
+3. Push code + workshop materials to `zzyn/hackathon-2026-aws-mongodb-meetup`
    (the real `.env` and `demo_dump/` are gitignored — never commit them).
 
 4. Participants create their own free Cloudflare Workers AI token (Step 2), so
